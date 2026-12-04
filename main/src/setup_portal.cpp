@@ -1810,8 +1810,11 @@ esp_err_t SetupPortal::handle_root(httpd_req_t* request) {
   html += "<div class=\"field\"><label for=\"bat_usb_ps\">Also apply when USB-powered</label>"
           "<select id=\"bat_usb_ps\">";
   html += "<option value=\"true\"";
-  if (bat_policy.usb_power_save_enabled) html += " selected";
+  if (bat_policy.usb_power_save_enabled && !bat_policy.usb_always_on_during_print) html += " selected";
   html += ">Yes: dim and turn off display on USB too</option>";
+  html += "<option value=\"print\"";
+  if (bat_policy.usb_power_save_enabled && bat_policy.usb_always_on_during_print) html += " selected";
+  html += ">Yes, but always on during print</option>";
   html += "<option value=\"false\"";
   if (!bat_policy.usb_power_save_enabled) html += " selected";
   html += ">No: keep display always on when USB-powered</option></select></div>";
@@ -2387,6 +2390,8 @@ esp_err_t SetupPortal::handle_root(httpd_req_t* request) {
   html += std::to_string(bat_policy.off_timeout_idle_s);
   html += ",bat_off_timeout_active:";
   html += std::to_string(bat_policy.off_timeout_active_s);
+  html += ",bat_usb_ap:";
+  html += bat_policy.usb_always_on_during_print ? "true" : "false";
   html += ",bat_usb_ps:";
   html += bat_policy.usb_power_save_enabled ? "true" : "false";
   html += ",filament_wake:";
@@ -2594,7 +2599,8 @@ esp_err_t SetupPortal::handle_root(httpd_req_t* request) {
           "const diActNow=batDimTimeoutActiveSelect?batDimTimeoutActiveSelect.value:String(savedConfig.bat_dim_timeout_active||30);"
           "const ofIdleNow=batOffTimeoutIdleSelect?batOffTimeoutIdleSelect.value:String(savedConfig.bat_off_timeout_idle||60);"
           "const ofActNow=batOffTimeoutActiveSelect?batOffTimeoutActiveSelect.value:String(savedConfig.bat_off_timeout_active||120);"
-          "const usbPsNow=batUsbPsSelect?batUsbPsSelect.value==='true':savedConfig.bat_usb_ps===true;"
+          "const usbPsNow=batUsbPsSelect?(batUsbPsSelect.value==='true'||batUsbPsSelect.value==='print'):savedConfig.bat_usb_ps===true;"
+          "const usbApNow=batUsbPsSelect?batUsbPsSelect.value==='print':savedConfig.bat_usb_ap===true;"
           "const changed=dimNow!==(savedConfig.bat_dim_enabled!==false)"
               "||pctNow!==String(savedConfig.bat_dim_brightness||'0')"
               "||offNow!==(savedConfig.bat_off_enabled!==false)"
@@ -2602,7 +2608,8 @@ esp_err_t SetupPortal::handle_root(httpd_req_t* request) {
               "||diActNow!==String(savedConfig.bat_dim_timeout_active||30)"
               "||ofIdleNow!==String(savedConfig.bat_off_timeout_idle||60)"
               "||ofActNow!==String(savedConfig.bat_off_timeout_active||120)"
-              "||usbPsNow!==(savedConfig.bat_usb_ps===true);"
+              "||usbPsNow!==(savedConfig.bat_usb_ps===true)"
+              "||usbApNow!==(savedConfig.bat_usb_ap===true);"
           "batDisplayApplyButton.classList.toggle('hidden',!changed);"
           "batDisplayApplyHint.classList.toggle('hidden',!changed);"
           "if(!changed){batDisplayApplyButton.disabled=false;}}";
@@ -2793,14 +2800,16 @@ esp_err_t SetupPortal::handle_root(httpd_req_t* request) {
           "const bat_dim_timeout_active=Number(batDimTimeoutActiveSelect?batDimTimeoutActiveSelect.value:savedConfig.bat_dim_timeout_active||30);"
           "const bat_off_timeout_idle=Number(batOffTimeoutIdleSelect?batOffTimeoutIdleSelect.value:savedConfig.bat_off_timeout_idle||60);"
           "const bat_off_timeout_active=Number(batOffTimeoutActiveSelect?batOffTimeoutActiveSelect.value:savedConfig.bat_off_timeout_active||120);"
-          "const bat_usb_ps=batUsbPsSelect?batUsbPsSelect.value==='true':savedConfig.bat_usb_ps===true;"
+          "const bat_usb_ps=batUsbPsSelect?(batUsbPsSelect.value==='true'||batUsbPsSelect.value==='print'):savedConfig.bat_usb_ps===true;"
+          "const bat_usb_ap=batUsbPsSelect?batUsbPsSelect.value==='print':savedConfig.bat_usb_ap===true;"
           "batDisplayApplyButton.disabled=true;setStatus('Applying energy settings...','Saving settings and restarting the ESP now.',15000);"
-          "try{const response=await fetch('/api/battery-display',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bat_dim_enabled,bat_dim_brightness,bat_off_enabled,bat_dim_timeout_idle,bat_dim_timeout_active,bat_off_timeout_idle,bat_off_timeout_active,bat_usb_ps})});"
+          "try{const response=await fetch('/api/battery-display',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bat_dim_enabled,bat_dim_brightness,bat_off_enabled,bat_dim_timeout_idle,bat_dim_timeout_active,bat_off_timeout_idle,bat_off_timeout_active,bat_usb_ps,bat_usb_ap})});"
           "const body=await response.json().catch(()=>({}));"
           "if(response.ok){savedConfig.bat_dim_enabled=bat_dim_enabled;savedConfig.bat_dim_brightness=bat_dim_brightness;savedConfig.bat_off_enabled=bat_off_enabled;"
               "savedConfig.bat_dim_timeout_idle=bat_dim_timeout_idle;savedConfig.bat_dim_timeout_active=bat_dim_timeout_active;"
               "savedConfig.bat_off_timeout_idle=bat_off_timeout_idle;savedConfig.bat_off_timeout_active=bat_off_timeout_active;"
               "savedConfig.bat_usb_ps=bat_usb_ps;"
+              "savedConfig.bat_usb_ap=bat_usb_ap;"
               "updateBatDisplayControls();setStatus('Saved. Restarting ESP...','The connection will drop briefly during reboot.',30000);}"
           "else{setStatus(body.error||'Energy settings change failed',body.detail||'The energy settings could not be saved.',8000);batDisplayApplyButton.disabled=false;updateBatDisplayControls();}}"
           "catch(error){setStatus('Energy settings change failed','The request to the ESP could not be completed.',8000);batDisplayApplyButton.disabled=false;updateBatDisplayControls();}})}";  html += "if(sourceModeSelect){sourceModeSelect.addEventListener('change',updateSourceModeControls);}";
@@ -3480,6 +3489,7 @@ esp_err_t SetupPortal::handle_config_post(httpd_req_t* request) {
     bat_policy_post.off_timeout_idle_s   = read_bu("bat_off_timeout_idle",   stored_bat_policy.off_timeout_idle_s);
     bat_policy_post.off_timeout_active_s = read_bu("bat_off_timeout_active", stored_bat_policy.off_timeout_active_s);
     bat_policy_post.usb_power_save_enabled = read_bool_field(root, "bat_usb_ps", stored_bat_policy.usb_power_save_enabled);
+    bat_policy_post.usb_always_on_during_print = read_bool_field(root, "bat_usb_ap", stored_bat_policy.usb_always_on_during_print);
   }
 
   cJSON_Delete(root);
@@ -3708,14 +3718,16 @@ esp_err_t SetupPortal::handle_battery_display_post(httpd_req_t* request) {
   policy.off_timeout_idle_s   = read_bat_uint("bat_off_timeout_idle",   stored.off_timeout_idle_s);
   policy.off_timeout_active_s = read_bat_uint("bat_off_timeout_active", stored.off_timeout_active_s);
   policy.usb_power_save_enabled = read_bool_field(root, "bat_usb_ps", stored.usb_power_save_enabled);
+  policy.usb_always_on_during_print = read_bool_field(root, "bat_usb_ap", stored.usb_always_on_during_print);
   cJSON_Delete(root);
 
-  ESP_LOGI(kTag, "Saving energy policy: dim=%s pct=%d dim_idle=%us dim_act=%us off=%s off_idle=%us off_act=%us usb_ps=%s",
+  ESP_LOGI(kTag, "Saving energy policy: dim=%s pct=%d dim_idle=%us dim_act=%us off=%s off_idle=%us off_act=%us usb_ps=%s usb_ap=%s",
            policy.dim_enabled ? "yes" : "no", policy.dim_brightness_percent,
            policy.dim_timeout_idle_s, policy.dim_timeout_active_s,
            policy.screen_off_enabled ? "yes" : "no",
            policy.off_timeout_idle_s, policy.off_timeout_active_s,
-           policy.usb_power_save_enabled ? "yes" : "no");
+           policy.usb_power_save_enabled ? "yes" : "no",
+           policy.usb_always_on_during_print ? "yes" : "no");
   ESP_RETURN_ON_ERROR(portal->config_store_.save_battery_display_policy(policy), kTag,
                       "save battery display policy failed");
 

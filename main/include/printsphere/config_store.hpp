@@ -98,6 +98,8 @@ struct BatteryDisplayPolicy {
   uint32_t off_timeout_active_s = 120;
   // Also apply dim/off timeouts when running on USB power without a battery.
   bool usb_power_save_enabled = false;
+  // With usb_power_save_enabled: keep the display awake while a print is active.
+  bool usb_always_on_during_print = false;
 };
 
 struct ArcColorScheme {
