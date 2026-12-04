@@ -3927,7 +3927,8 @@ bool Ui::apply_brightness_policy(ScreenPowerMode mode) {
   return true;
 }
 
-void Ui::update_power_save(bool on_battery, bool keep_awake, bool print_active) {
+void Ui::update_power_save(bool on_battery, bool keep_awake, bool print_active,
+                           bool print_job_live) {
   const uint32_t now = lv_tick_get();
   const uint32_t idle_ms = now - last_activity_tick_ms_.load();
 
@@ -3952,7 +3953,7 @@ void Ui::update_power_save(bool on_battery, bool keep_awake, bool print_active) 
   ScreenPowerMode target_mode = ScreenPowerMode::kAwake;
   const bool wake_requested = wake_display_requested_.exchange(false);
   // USB option "always on during print": no dim/off while a print is active on USB power.
-  const bool usb_keep_on_for_print = !on_battery && print_active &&
+  const bool usb_keep_on_for_print = !on_battery && (print_active || print_job_live) &&
       battery_display_policy_.usb_power_save_enabled &&
       battery_display_policy_.usb_always_on_during_print;
   if (!wake_requested && !keep_awake && !usb_keep_on_for_print &&

@@ -765,7 +765,8 @@ void Application::run() {
       // External-spool filament change needs the user at the printer: wake once.
       ui_.request_wake_display();
     }
-    ui_.update_power_save(on_battery, keep_screen_awake, snapshot.print_active);
+    ui_.update_power_save(on_battery, keep_screen_awake, snapshot.print_active,
+                          local_print_is_live(snapshot));
 
     cloud_client_.set_low_power_mode(camera_page_active || page_transition_active ||
                                      (on_battery && ui_.is_low_power_mode_active() &&

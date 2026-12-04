@@ -41,7 +41,8 @@ class Ui {
   //             blocks both dimming and screen-off.
   // print_active: selects the "during print" timeouts instead of the idle
   //               timeouts; dimming/screen-off stay allowed per policy.
-  void update_power_save(bool on_battery, bool keep_awake, bool print_active);
+  void update_power_save(bool on_battery, bool keep_awake, bool print_active,
+                         bool print_job_live = false);
   void set_battery_display_policy(const BatteryDisplayPolicy& policy);
   bool is_low_power_mode_active() const;
   ScreenPowerMode screen_power_mode() const { return screen_power_mode_; }
